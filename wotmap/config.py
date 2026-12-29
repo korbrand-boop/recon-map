@@ -7,6 +7,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import i18n
+
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 APP_NAME = "recon-map"
 
@@ -33,6 +35,8 @@ class Config:
     replays_dirs: list[Path] = field(default_factory=list)
     data_dir: Path = BASE_DIR / "data"
     port: int = 8765
+    # język komunikatów i domyślny język strony: en, pl albo de
+    language: str = i18n.DEFAULT
     grid: int = 64
     # fazy bitwy w sekundach od startu (koniec odliczania)
     phase_early: float = 120.0
@@ -102,9 +106,10 @@ def load(path: Path | None = None) -> Config:
     if not path.exists():
         return cfg
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    i18n.use(raw.get("language", i18n.DEFAULT))
     for key, value in raw.items():
         if not hasattr(cfg, key):
-            raise ValueError(f"{path.name}: nieznany klucz '{key}'")
+            raise ValueError(i18n.txt("{file}: unknown key '{key}'", file=path.name, key=key))
         if key == "game_dir":
             value = Path(os.path.expanduser(value)) if value else None
         elif key == "replays_dirs":

@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Recon Map
-Comment=Heatmapy pozycji World of Tanks
+Comment=World of Tanks position heatmaps
+Comment[pl]=Heatmapy pozycji World of Tanks
+Comment[de]=Positions-Heatmaps für World of Tanks
 Exec=recon-map start --pause
 Icon=recon-map
 Terminal=true

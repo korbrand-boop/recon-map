@@ -27,7 +27,7 @@ find "$B/site-packages" -type d \( -name tests -o -name SelfTest -o -name __pyca
 
 cp wotmap/*.py "$B/app/wotmap/"
 cp -r wotmap/web "$B/app/wotmap/"
-cp LICENSE README.md config.example.toml packaging/recon-map.cmd "$B/"
+cp LICENSE README.md README.pl.md README.de.md config.example.toml packaging/recon-map.cmd "$B/"
 sed -i 's/\r*$/\r/' "$B/recon-map.cmd"
 "$PY" packaging/make_icon.py "$B/recon-map.ico"
 

@@ -810,8 +810,8 @@ def test_other_modes_skipped(tmp_path, cfg):
     msgs = []
     build(files, cfg, log=msgs.append)
     assert MapGrid.load("m", cfg.heatmaps_dir / "19_monastery.npz").battles.sum() == 1
-    assert any("bitwa spotkaniowa (1)" in m and "szturm (1)" in m for m in msgs)
-    assert check_replay(files[2], cfg)[1] == "inny tryb bitwy (szturm)"
+    assert any("encounter battle (1)" in m and "assault (1)" in m for m in msgs)
+    assert check_replay(files[2], cfg)[1] == "different battle mode (assault)"
 
 
 def test_battle_store_weights(tmp_path, replay_file, cfg):
@@ -1114,3 +1114,73 @@ def test_obstacles_on_denser_grid_do_not_grow():
     t = Terrain(np.zeros((51, 51), np.float32), -100, -100, 4.0, obs)
     assert t.obs_step == 1.0
     assert t.surface(np.array([-1.0, 0.0, 10.0, 11.0]), np.zeros(4)).tolist() == [0.0, 12.0, 12.0, 0.0]
+
+
+# ---------- języki ----------
+
+def _fields(text):
+    import re
+    return sorted(re.findall(r"\{(\w+)\}", text))
+
+
+def test_backend_texts_translated():
+    """Każde txt("…") w kodzie ma polski i niemiecki wpis z tymi samymi polami."""
+    import ast
+    from pathlib import Path
+    from wotmap import heatmap, i18n
+    used = set(heatmap.MODE_NAMES.values())
+    for path in Path(i18n.__file__).parent.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "txt":
+                if isinstance(node.args[0], ast.Constant):
+                    used.add(node.args[0].value)
+    assert used == set(i18n.TEXTS)
+    for text, translations in i18n.TEXTS.items():
+        assert len(translations) == 2 and all(_fields(t) == _fields(text) for t in translations), text
+
+
+def test_page_texts_translated():
+    """To samo dla strony: index.html, T("…") w skryptach i nazwy z serwera."""
+    import re
+    from html.parser import HTMLParser
+    from wotmap.classes import LABELS
+    from wotmap.compose import layer_specs
+    from wotmap.server import WEB_DIR
+    read = lambda name: (WEB_DIR / name).read_text(encoding="utf-8")
+    texts = {}
+    for line in re.findall(r'^  (".*": \[.*\]),$', read("lang.js"), re.M):
+        texts.update(json.loads("{" + line + "}"))
+    assert len(texts) > 150
+    for text, translations in texts.items():
+        assert len(translations) == 2 and all(_fields(t) == _fields(text) for t in translations), text
+
+    used = {*LABELS.values(), *(s["label"] for me in range(5) for s in layer_specs(me))}
+    for path in WEB_DIR.glob("*.js"):
+        if path.name != "lang.js":
+            used |= {json.loads(s) for s in re.findall(r'\bT\(("(?:[^"\\]|\\.)*")', path.read_text(encoding="utf-8"))}
+
+    class Page(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            used.update(v for k, v in attrs if k in ("title", "placeholder", "aria-label"))
+
+        def handle_data(self, data):
+            used.add(" ".join(data.split()))
+
+    Page().feed(read("index.html"))
+    same = {"Spawn", "200 m"}   # jednakowe we wszystkich językach
+    assert {t for t in used if re.search("[A-Za-z]{2}|[0-9]", t)} - same <= set(texts)
+
+
+def test_language_from_config(tmp_path):
+    from wotmap import config, i18n
+    path = tmp_path / "config.toml"
+    try:
+        path.write_text('language = "de"\n', encoding="utf-8")
+        assert config.load(path).language == "de" and i18n.txt("Game: {path}", path="x") == "Spiel: x"
+        path.write_text("port = 1\n", encoding="utf-8")
+        assert config.load(path).language == "en" and i18n.txt("Game: {path}", path="x") == "Game: x"
+        path.write_text('language = "fr"\n', encoding="utf-8")
+        with pytest.raises(ValueError):
+            config.load(path)
+    finally:
+        i18n.use(i18n.DEFAULT)

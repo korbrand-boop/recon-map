@@ -8,6 +8,8 @@ import struct
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
+from .i18n import txt
+
 PACKED_MAGIC = 0x62A14E45
 
 T_ELEMENT, T_STRING, T_INT, T_FLOAT, T_BOOL, T_BLOB = range(6)
@@ -64,7 +66,7 @@ def parse(data: bytes, root_name: str = "root") -> Node:
         node, _ = _read_element(data, off, names, root_name)
         return node
     except (struct.error, IndexError, ValueError) as exc:
-        raise PackedXmlError(f"uszkodzony packed XML: {exc}") from exc
+        raise PackedXmlError(txt("damaged packed XML: {error}", error=exc)) from exc
 
 
 def _split(desc: int) -> tuple[int, int]:
@@ -115,7 +117,7 @@ def _parse_text(data: bytes, root_name: str) -> Node:
     try:
         root = ET.fromstring(data)
     except ET.ParseError as exc:
-        raise PackedXmlError(f"to nie jest ani packed, ani tekstowy XML: {exc}") from exc
+        raise PackedXmlError(txt("neither packed nor text XML: {error}", error=exc)) from exc
 
     def conv(el: ET.Element, name: str | None = None) -> Node:
         return Node(name or el.tag, (el.text or "").strip(), [conv(c) for c in el])

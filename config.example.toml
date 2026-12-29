@@ -1,24 +1,28 @@
-# Skopiuj do config.toml i popraw ścieżki.
+# Copy to config.toml and adjust the paths.
 
-# Katalog gry (ten z WorldOfTanks.exe). `python -m wotmap locate` pomoże go znaleźć.
+# Game folder (the one with WorldOfTanks.exe). `python -m wotmap locate` helps to find it.
 game_dir = "~/Games/world-of-tanks/drive_c/Games/World_of_Tanks_EU"
 
-# Dodatkowe katalogi (albo pliki) z replayami do budowy heatmap. Archiwum Twoich bitew
-# (data/replays_archive) i importy (data/replays_import) są czytane zawsze, więc zwykle zostaje puste.
+# Language of the messages and the default language of the page: "en", "pl" or "de".
+# On the page you can choose another one in the top bar.
+language = "en"
+
+# Extra folders (or files) with replays for the heatmaps. The archive of your battles
+# (data/replays_archive) and imports (data/replays_import) are always read, so this usually stays empty.
 replays_dirs = []
 
 data_dir = "data"
 port = 8765
 grid = 64
 
-# Fazy bitwy w sekundach od końca odliczania.
+# Battle phases in seconds after the countdown.
 phase_early = 120
 phase_mid = 360
 
-# Format pakietów replaya. Zmieniaj tylko, gdy `inspect` pokazuje 0 pozycji.
+# Replay packet format. Change it only when `inspect` shows 0 positions.
 position_packet = 0x0A
 position_offset = 8
-damage_method = 4      # Vehicle.onHealthChanged (trafienia)
+damage_method = 4      # Vehicle.onHealthChanged (hits)
 
-# Udział zadanych obrażeń (0–1) w warstwie "dobre pozycje"; reszta to przeżywalność.
+# Share of damage dealt (0–1) in the "good positions" layer; the rest is survival.
 damage_share = 0.5

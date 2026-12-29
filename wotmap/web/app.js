@@ -42,8 +42,9 @@ async function api(path) {
 
 async function init() {
   st.meta = await api("/api/meta");
+  initLanguage(st.meta.language);
   $("clsSel").innerHTML = st.meta.classes
-    .map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
+    .map((c) => `<option value="${c.id}">${esc(T(c.label))}</option>`).join("");
   $("clsSel").value = "1";
   try { st.specs = await api("/api/vehicles"); } catch { st.specs = {}; }
   try { st.seen = await api("/api/seen"); } catch { st.seen = {}; }
@@ -83,8 +84,8 @@ async function init() {
   });
   $("mapSel").innerHTML = st.meta.maps.length
     ? st.meta.maps.map((m) =>
-        `<option value="${m.name}">${esc(m.display)}${m.has_heatmap ? "" : " (brak danych)"}</option>`).join("")
-    : `<option value="">— brak map: uruchom extract/build —</option>`;
+        `<option value="${m.name}">${esc(m.display)}${m.has_heatmap ? "" : ` (${T("no data")})`}</option>`).join("")
+    : `<option value="">— ${T("no maps: run extract/build")} —</option>`;
 
   for (const id of ["mapSel", "clsSel", "teamSel", "phaseSel"]) {
     $(id).addEventListener("change", () => {
@@ -118,7 +119,7 @@ async function init() {
 
 function fillVehicleList() {
   const entries = Object.entries(st.specs).filter(([, v]) => v.name)
-    .sort((a, b) => a[1].name.localeCompare(b[1].name, "pl"));
+    .sort((a, b) => a[1].name.localeCompare(b[1].name, LANG));
   st.labels.clear();
   // Gra ma warianty o tej samej nazwie (_IGR, _StoryMode, _NewOnBoarding), często z jednym pociskiem.
   // Bierzemy ten z replayów, a bez nich o najkrótszym tagu, czyli zwykły czołg.
@@ -207,14 +208,14 @@ async function pollLive() {
     const cls = st.meta.classes[L.vehicle_class], spec = st.specs[L.vehicle];
     const who = spec ? vehicleLabel(L.vehicle, spec) : cls ? cls.short : "?";
     el.textContent = L.team
-      ? `W bitwie: ${L.map_display} · ${who} · drużyna ${L.team}`
-      : `W bitwie: ${L.map_display} · ${who} · wybierz swój spawn`;
+      ? T("In battle: {map} · {who} · team {team}", { map: L.map_display, who, team: L.team })
+      : T("In battle: {map} · {who} · choose your spawn", { map: L.map_display, who });
   } else if (L.status === "idle") {
-    el.textContent = "W garażu – czekam na bitwę";
+    el.textContent = T("In the garage – waiting for a battle");
   } else if (L.status === "error") {
-    el.textContent = `Błąd wykrywania: ${L.error || "brak połączenia"}`;
+    el.textContent = T("Detection error: {error}", { error: L.error || T("no connection") });
   } else {
-    el.textContent = "Wykrywanie bitwy wyłączone (ustaw game_dir)";
+    el.textContent = T("Battle detection is off (set game_dir)");
   }
 
   renderHud();
@@ -228,7 +229,7 @@ async function pollLive() {
   if (key === st.lastLiveKey) return;
   st.lastLiveKey = key;
   if (![...$("mapSel").options].some((o) => o.value === L.map)) {
-    $("mapSel").insertAdjacentHTML("afterbegin", `<option value="${L.map}">${esc(L.map_display)} (brak danych)</option>`);
+    $("mapSel").insertAdjacentHTML("afterbegin", `<option value="${L.map}">${esc(L.map_display)} (${T("no data")})</option>`);
   }
   $("mapSel").value = L.map;
   if (L.team) $("teamSel").value = String(L.team);
@@ -278,9 +279,9 @@ function applyRanges() {
   if (view) $("view").value = view;
   const parts = [];
   if (v.gun) parts.push(v.gun);
-  if (v.range) parts.push(`zasięg ${v.range} m`);
-  if (v.view) parts.push(`widzenie ${v.view} m bazowo${view !== v.view ? ` → ${view} m` : ""}`);
-  if (v.shell_speed) parts.push(`pocisk ${Math.round(v.shell_speed)} m/s`);
+  if (v.range) parts.push(T("range {n} m", { n: v.range }));
+  if (v.view) parts.push(T("view {n} m base", { n: v.view }) + (view !== v.view ? ` → ${view} m` : ""));
+  if (v.shell_speed) parts.push(T("shell {n} m/s", { n: Math.round(v.shell_speed) }));
   $("vehInfo").textContent = parts.join(" · ");
   draw();
 }
@@ -303,25 +304,20 @@ async function onDataUpdated(info) {
   try { st.specs = await api("/api/vehicles"); fillVehicleList(); } catch { /* zostają poprzednie */ }
   const cur = $("mapSel").value;
   $("mapSel").innerHTML = meta.maps.map((m) =>
-    `<option value="${m.name}">${esc(m.display)}${m.has_heatmap ? "" : " (brak danych)"}</option>`).join("");
+    `<option value="${m.name}">${esc(m.display)}${m.has_heatmap ? "" : ` (${T("no data")})`}</option>`).join("");
   if ([...$("mapSel").options].some((o) => o.value === cur)) $("mapSel").value = cur;
   if (st.view) st.view._key = null;
   await loadView();
   const n = $("updated");
   const maps = info && info.maps ? info.maps.slice(0, 4).join(", ") + (info.maps.length > 4 ? "…" : "") : "";
   const k = info && info.battles !== undefined ? info.battles : 1;
-  const src = info && info.source === "import" ? " z importu" : "";
   n.textContent = info && info.source === "extract"
-    ? "Zaktualizowano mapy i pojazdy z plików gry"
-    : `Heatmapy zaktualizowane${src}: +${k} ${battlesWord(k)}${maps ? ` (${maps})` : ""}`;
+    ? T("Maps and vehicles updated from the game files")
+    : T(info && info.source === "import" ? "Heatmaps updated from an import: +{n}" : "Heatmaps updated: +{n}",
+        { n: `${k} ${battlesWord(k)}` }) + (maps ? ` (${maps})` : "");
   n.hidden = false;
   clearTimeout(onDataUpdated.t);
   onDataUpdated.t = setTimeout(() => (n.hidden = true), 15000);
-}
-
-function battlesWord(k) {
-  const d = k % 10, dd = k % 100;
-  return k === 1 ? "bitwa" : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? "bitwy" : "bitew";
 }
 
 // ---------- warstwy ----------
@@ -329,18 +325,18 @@ function renderLayerList() {
   const v = st.view;
   const box = $("layers");
   if (!v || !v.layers.length) {
-    box.innerHTML = `<div class="info">Brak heatmap dla tej mapy. Zbuduj je: <code>python -m wotmap build</code></div>`;
+    box.innerHTML = `<div class="info">${T("No heatmaps for this map. Build them:")} <code>python -m wotmap build</code></div>`;
   } else {
     box.innerHTML = v.layers.map((l) => {
       if (!(l.id in st.enabled)) st.enabled[l.id] = true;   // wszystkie warstwy włączone na start
-      const amount = l.unit === "count" ? `${l.total} zgon.` : `${Math.round(l.total / 60)} min`;
-      const tip = `Pojazdów w danych: ${l.n}` + (l.unit === "count" ? "" : `, łączny czas: ${amount}`) +
-        (l.damage ? `, zadane obrażenia: ${l.damage.toLocaleString("pl")} HP` : "") +
-        (l.low ? ". Za mało danych – traktuj orientacyjnie." : "");
+      const amount = l.unit === "count" ? T("{n} deaths", { n: l.total }) : `${Math.round(l.total / 60)} min`;
+      const tip = T("Vehicles in the data: {n}", { n: l.n }) + (l.unit === "count" ? "" : T(", total time: {time}", { time: amount })) +
+        (l.damage ? T(", damage dealt: {n} HP", { n: l.damage.toLocaleString(LANG) }) : "") +
+        (l.low ? T(". Too little data – treat it as a rough guide.") : "");
       return `<label class="layer ${l.total ? "" : "empty"}">
         <input type="checkbox" data-id="${l.id}" ${st.enabled[l.id] ? "checked" : ""}>
         ${l.style === "marks" ? `<span class="sw mark" style="color:${l.color}">×</span>`
-                              : `<span class="sw" style="background:${l.color}"></span>`}${esc(l.label)}
+                              : `<span class="sw" style="background:${l.color}"></span>`}${esc(T(l.label))}
         <small class="n ${l.low ? "low" : ""}" title="${esc(tip)}">n=${l.n}${l.low ? " ⚠" : ""}</small></label>`;
     }).join("");
     box.querySelectorAll("input").forEach((inp) =>
@@ -349,26 +345,27 @@ function renderLayerList() {
   const b = v ? v.battles : [0, 0];
   const low = v && v.layers.some((l) => st.enabled[l.id] && l.low);
   $("info").textContent = v
-    ? `Dane: ${b[0]} ${battlesWord(b[0])} ze spawnu 1, ${b[1]} ze spawnu 2. ${tierText(v.tier_info)}` +
-      `Faza: ${phaseLabel(currentPhase())}.` + (low ? " ⚠ = mało danych, dodaj replaye." : "")
+    ? T("Data: {a} from spawn 1, {b} from spawn 2.", { a: `${b[0]} ${battlesWord(b[0])}`, b: b[1] }) +
+      ` ${tierText(v.tier_info)}${T("Phase: {phase}.", { phase: phaseLabel(currentPhase()) })}` +
+      (low ? " " + T("⚠ = little data, add replays.") : "")
     : "";
-  $("info").title = "n = ile pojazdów danej klasy jest w danych. ⚠ = poniżej 10 (po zważeniu): mało wiarygodne, " +
-    "dodaj replaye: ./wot.sh import <folder>. Wrogów widać w replayach tylko po wykryciu.";
+  $("info").title = T("n = how many vehicles of the class are in the data. ⚠ = below 10 (after weighting): not reliable, add replays: ./wot.sh import <folder>. Enemies appear in replays only once spotted.");
 }
 
 function tierText(t) {
   if (!t) return "";
   const lvl = TIERS[t.tier] || t.tier;
   const cls = st.meta.classes[$("clsSel").value];
-  const own = t.vehicles ? `Czołgi ${cls ? cls.short : ""} z poziomu ${lvl}: ${t.vehicles_same} z ${t.vehicles}` +
-    `${t.vehicles_same < t.vehicles ? ", pozostałe liczą się słabiej" : ""}. ` : "";
-  if (t.same === t.battles) return `Wszystkie z Twojego poziomu (${lvl}). ${own}`;
-  return own + (t.same ? `Bitwy z Twojego poziomu (${lvl}): ${t.same}, pozostałe liczą się słabiej. `
-                : `Żadna nie jest z Twojego poziomu (${lvl}), traktuj orientacyjnie. `);
+  const own = t.vehicles ? T("{cls} tanks of tier {tier}: {same} of {all}",
+      { cls: cls ? cls.short : "", tier: lvl, same: t.vehicles_same, all: t.vehicles }) +
+    `${t.vehicles_same < t.vehicles ? T(", the rest count less") : ""}. ` : "";
+  if (t.same === t.battles) return `${T("All from your tier ({tier}).", { tier: lvl })} ${own}`;
+  return own + (t.same ? T("Battles from your tier ({tier}): {n}, the rest count less.", { tier: lvl, n: t.same })
+                       : T("None are from your tier ({tier}), treat it as a rough guide.", { tier: lvl })) + " ";
 }
 
 function phaseLabel(p) {
-  return { early: "początek", mid: "środek", late: "koniec", all: "cała bitwa" }[p];
+  return { early: T("early"), mid: T("mid"), late: T("late"), all: T("whole battle") }[p];
 }
 
 function hexRgb(hex) {
@@ -462,8 +459,8 @@ function draw() {
     }
     const tac = v.tactical || {};
     const arr = tac.arrival || {};
-    if ($("optOwnPhase").checked) drawPhaseLines(arr.own, FRIEND, "LF");
-    if ($("optPhase").checked) drawPhaseLines(arr.enemy, HOSTILE, "LF");
+    if ($("optOwnPhase").checked) drawPhaseLines(arr.own, FRIEND, T("PL"));
+    if ($("optPhase").checked) drawPhaseLines(arr.enemy, HOSTILE, T("PL"));
     for (const l of v.layers) if (l.style === "marks" && st.enabled[l.id] && l.total) drawMarks(l);
     if ($("optSymbols").checked && tac.symbols) drawSymbols(tac.symbols, toPx);
     drawCommand();
@@ -550,7 +547,7 @@ function drawPoints() {
       ctx.lineWidth = 3; ctx.strokeStyle = c; ctx.setLineDash(team === own ? [] : [6, 4]);
       ctx.beginPath(); ctx.arc(px, py, S * 0.025, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      haloText(team === own ? "OBJ · TWOJA BAZA" : "OBJ · BAZA WROGA", px, py - S * 0.034, c, 12);
+      haloText(T(team === own ? "OBJ · YOUR BASE" : "OBJ · ENEMY BASE"), px, py - S * 0.034, c, 12);
     }
   }
   ctx.restore();
@@ -573,7 +570,7 @@ function drawMarker() {
   ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(px, py, o.kind === "live" ? 7 : 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.restore();
-  if (o.kind === "live") haloText("TY", px, py - 14, FRIEND, 12);
+  if (o.kind === "live") haloText(T("YOU"), px, py - 14, FRIEND, 12);
   else if (o.kind === "spawn") haloText("SPAWN", px, py - 12, "#ffffff", 10);
   // na żywo: Twoja pozycja zawsze widoczna, nawet gdy analiza jest z innego punktu
   const L = liveHere();
@@ -583,7 +580,7 @@ function drawMarker() {
     ctx.fillStyle = FRIEND; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(lx, ly, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
-    haloText("TY", lx, ly - 14, FRIEND, 12);
+    haloText(T("YOU"), lx, ly - 14, FRIEND, 12);
   }
 }
 
@@ -615,17 +612,17 @@ function liveRoster() {
 function analysisOrigin() {
   const v = st.view;
   if (!v || !v.bounds) return null;
-  if (st.marker) return { xy: st.marker, kind: "click", label: "kliknięty punkt" };
+  if (st.marker) return { xy: st.marker, kind: "click", label: T("the clicked point") };
   const L = liveHere();
-  if (L && L.position && $("optLivePos").checked) return { xy: L.position, kind: "live", label: "Twoja pozycja (na żywo)" };
-  if (L && L.spawn) return { xy: L.spawn, kind: "spawn", label: "Twój spawn" };
+  if (L && L.position && $("optLivePos").checked) return { xy: L.position, kind: "live", label: T("your position (live)") };
+  if (L && L.spawn) return { xy: L.spawn, kind: "spawn", label: T("your spawn") };
   const tac = v.tactical || {};
   if ($("clsSel").value === String(SPG) && tac.auto_reach) {
-    return { xy: tac.auto_reach.xy, kind: "auto", label: `${tac.auto_reach.label} – najwięcej celów w zasięgu`,
+    return { xy: tac.auto_reach.xy, kind: "auto", label: T("{label} – most targets in range", { label: tac.auto_reach.label }),
              reach: tac.auto_reach };
   }
   const p1 = (tac.symbols || []).find((s) => s.side === "friend" && s.label === "P1");
-  return p1 ? { xy: p1.xy, kind: "auto", label: "P1 – najlepsza pozycja Twojej klasy" } : null;
+  return p1 ? { xy: p1.xy, kind: "auto", label: T("P1 – best position for your class") } : null;
 }
 
 function refreshOrigin(force = false) {
@@ -635,7 +632,7 @@ function refreshOrigin(force = false) {
   if (!force && key === st.originKey) { draw(); return; }
   st.originKey = key;
   st.origin = o;
-  $("origin").textContent = o ? `Liczone z: ${o.label}${o.kind === "click" ? " (Wyczyść = automatycznie)" : ""}` : "";
+  $("origin").textContent = o ? T("Calculated from: {label}", { label: o.label }) + (o.kind === "click" ? ` (${T("Clear = automatic")})` : "") : "";
   updateLos();
   updateCommand();
 }
@@ -701,11 +698,11 @@ function onHover(e) {
     parts.push(`${Math.round(d)} m`);
     const veh = st.vehicle && st.specs[st.vehicle];
     const code = st.los && st.los.kind === "reach" ? reachAt(st.los, px / S, py / S) : null;
-    if (code === "2") parts.push("tor zasłania teren lub budynek – nie doleci");
-    else if (code === "0") parts.push("poza zasięgiem");
+    if (code === "2") parts.push(T("terrain or a building blocks the shell – no hit"));
+    else if (code === "0") parts.push(T("out of range"));
     else if (veh && String(veh.class) === $("clsSel").value) {
       const t = flightTime(veh, d);
-      parts.push(t === null ? "poza zasięgiem" : `lot ~${t.toFixed(1)} s`);
+      parts.push(t === null ? T("out of range") : T("flight ~{n} s", { n: t.toFixed(1) }));
     }
   }
   hover.textContent = parts.join(" · ");
@@ -735,27 +732,27 @@ function renderPlan() {
   const short = (c) => (st.meta.classes[c] ? st.meta.classes[c].short : "?");
   const rows = plan.map((p) => {
     const bits = [];
-    if (p.own !== null && p.own !== undefined) bits.push(`dojazd ~${fmtS(p.own)}`);
-    if (p.enemy !== undefined) bits.push(`wróg ${short(p.enemy_cls)} najwcześniej ~${fmtS(p.enemy)}`);
+    if (p.own !== null && p.own !== undefined) bits.push(T("arrival ~{time}", { time: fmtS(p.own) }));
+    if (p.enemy !== undefined) bits.push(T("enemy {cls} at the earliest ~{time}", { cls: short(p.enemy_cls), time: fmtS(p.enemy) }));
     let verdict = "";
-    if (p.first === true) verdict = `<span class="ok">zdążysz</span>`;
-    else if (p.first === false) verdict = `<span class="no">wróg może być pierwszy</span>`;
+    if (p.first === true) verdict = `<span class="ok">${T("you get there first")}</span>`;
+    else if (p.first === false) verdict = `<span class="no">${T("the enemy may be first")}</span>`;
     if (spg && p.cover !== undefined) {
       const c = p.cover >= 70 ? "ok" : p.cover >= 45 ? "mid" : "no";
-      bits.unshift(`<span class="${c}">trafisz ${p.cover}% celów</span>`);
+      bits.unshift(`<span class="${c}">${T("you hit {n}% of targets", { n: p.cover })}</span>`);
     }
-    if (!bits.length && !verdict) bits.push("za mało danych o czasach");
+    if (!bits.length && !verdict) bits.push(T("too little timing data"));
     if (p.battles !== undefined) {
-      bits.unshift(`<span class="${p.battles > 1 ? "" : "mid"}" title="W tylu bitwach Twoja klasa stała tu albo stąd strzelała (w wybranej fazie)">` +
+      bits.unshift(`<span class="${p.battles > 1 ? "" : "mid"}" title="${esc(T("In how many battles your class stood here or fired from here (in the chosen phase)"))}">` +
         `${p.battles} ${battlesWord(p.battles)}</span>`);
     }
-    return `<div class="row" data-label="${p.label}" title="Kliknij, by liczyć z tej pozycji">
+    return `<div class="row" data-label="${p.label}" title="${esc(T("Click to calculate from this position"))}">
       <span class="tag">${p.label}</span><span>${bits.join(" · ")}${verdict ? " → " + verdict : ""}</span></div>`;
   });
   const notes = [];
-  if (tac.no_enemy_arty) notes.push("W tej bitwie nie ma wrogiej arty – osłona przed nią niepotrzebna.");
-  if (spg && plan.some((p) => p.cover !== undefined)) notes.push("% celów: typowe pozycje wroga, do których pocisk doleci (tor lotu nad terenem i budynkami).");
-  box.innerHTML = `<h3>Plan na start</h3>${rows.join("")}${notes.map((n) => `<div class="note">${esc(n)}</div>`).join("")}`;
+  if (tac.no_enemy_arty) notes.push(T("No enemy artillery in this battle – no cover from it needed."));
+  if (spg && plan.some((p) => p.cover !== undefined)) notes.push(T("% of targets: typical enemy positions the shell reaches (trajectory over terrain and buildings)."));
+  box.innerHTML = `<h3>${T("Opening plan")}</h3>${rows.join("")}${notes.map((n) => `<div class="note">${esc(n)}</div>`).join("")}`;
   box.hidden = false;
   box.querySelectorAll(".row[data-label]").forEach((el) => el.addEventListener("click", () => {
     const sym = (tac.symbols || []).find((s) => s.side === "friend" && s.label === el.dataset.label);
@@ -775,11 +772,11 @@ function renderRoster() {
       `<span class="veh ${c.id === SPG ? "spg" : ""}" title="${esc(r.name)}"><b>${esc(name(r))}</b> ${tier(r)}</span>`).join(", ")}</span></div>`;
   }).join("");
   if (!R.team) {
-    box.innerHTML = `<h3>Skład bitwy</h3><div class="note">Drużyna jeszcze nieznana (czekam na spawn).</div>`;
+    box.innerHTML = `<h3>${T("Line-ups")}</h3><div class="note">${T("Team not known yet (waiting for the spawn).")}</div>`;
   } else {
     const spg = R.enemies.filter((r) => r.class === SPG).length;
-    box.innerHTML = `<h3>Wrogowie (${R.enemies.length}) · arta: ${spg || "brak"}</h3>${group(R.enemies)}
-      <div class="side"><h3>Sojusznicy (${R.allies.length})</h3>${group(R.allies)}</div>`;
+    box.innerHTML = `<h3>${T("Enemies ({n}) · artillery: {spg}", { n: R.enemies.length, spg: spg || T("none") })}</h3>${group(R.enemies)}
+      <div class="side"><h3>${T("Allies ({n})", { n: R.allies.length })}</h3>${group(R.allies)}</div>`;
   }
   box.hidden = false;
 }
@@ -788,4 +785,4 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-init().catch((err) => { $("info").textContent = `Błąd: ${err.message}`; });
+init().catch((err) => { $("info").textContent = T("Error: {error}", { error: err.message }); });

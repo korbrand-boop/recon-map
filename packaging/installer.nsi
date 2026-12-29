@@ -23,7 +23,13 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; Język według Windows; pierwszy na liście (angielski) jest dla wszystkich pozostałych.
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Polish"
+!insertmacro MUI_LANGUAGE "German"
+LangString STILL_RUNNING ${LANG_ENGLISH} "Recon Map is running. Close its window and try again."
+LangString STILL_RUNNING ${LANG_POLISH} "Recon Map jest uruchomiony. Zamknij jego okno i spróbuj ponownie."
+LangString STILL_RUNNING ${LANG_GERMAN} "Recon Map läuft noch. Schließe das Fenster und versuche es erneut."
 
 ; Działający program blokuje python.exe: prosimy o zamknięcie, zanim cokolwiek usuniemy.
 !macro CLOSE_APP
@@ -31,7 +37,7 @@ SetCompressor /SOLID lzma
     ClearErrors
     Delete "$INSTDIR\python\python.exe"
     IfErrors 0 closed
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Recon Map jest uruchomiony. Zamknij jego okno i spróbuj ponownie." /SD IDCANCEL IDRETRY retry
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(STILL_RUNNING)" /SD IDCANCEL IDRETRY retry
     SetErrorLevel 2
     Quit
   closed:
@@ -52,7 +58,7 @@ Section
   File /r "${SRC}/python"
   File /r "${SRC}/site-packages"
   File /r "${SRC}/app"
-  File "${SRC}/LICENSE" "${SRC}/README.md" "${SRC}/config.example.toml" "${SRC}/recon-map.cmd" "${SRC}/recon-map.ico"
+  File "${SRC}/LICENSE" "${SRC}/README.md" "${SRC}/README.pl.md" "${SRC}/README.de.md" "${SRC}/config.example.toml" "${SRC}/recon-map.cmd" "${SRC}/recon-map.ico"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   CreateShortcut "$SMPROGRAMS\Recon Map.lnk" "$INSTDIR\python\python.exe" "-m wotmap start --pause" "$INSTDIR\recon-map.ico"
@@ -73,6 +79,8 @@ Section "Uninstall"
   !insertmacro REMOVE_FILES
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\README.pl.md"
+  Delete "$INSTDIR\README.de.md"
   Delete "$INSTDIR\config.example.toml"
   Delete "$INSTDIR\recon-map.cmd"
   Delete "$INSTDIR\recon-map.ico"

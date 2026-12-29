@@ -16,7 +16,7 @@ function penAt(shell, d) {
 
 function shellLabel(shell, d) {
   if (!shell) return "—";
-  const info = [shell.caliber && `kaliber ${shell.caliber} mm`, shell.damage && `obrażenia ${shell.damage}`].filter(Boolean).join(", ");
+  const info = [shell.caliber && T("calibre {n} mm", { n: shell.caliber }), shell.damage && T("damage {n}", { n: shell.damage })].filter(Boolean).join(", ");
   return `<span title="${info}"><b>${esc(shell.kind)}</b> ${Math.round(penAt(shell, d))} mm</span>`;
 }
 
@@ -40,7 +40,7 @@ function penCell(shell, pen, armor) {
   const ratio = pen / armor;
   const cls = ovm || ratio >= 1.8 ? "ok" : ratio >= 1.1 ? "mid" : "no";
   const txt = ovm ? `OVM ${armor}` : `${Math.round(pen)}/${armor}`;
-  return `<span class="pen ${cls}" title="przebicie ${Math.round(pen)} mm, pancerz ${armor} mm${ovm ? ", przebicie kalibrem" : ""}">${txt}</span>`;
+  return `<span class="pen ${cls}" title="${T("penetration {pen} mm, armour {armor} mm", { pen: Math.round(pen), armor })}${ovm ? T(", overmatch") : ""}">${txt}</span>`;
 }
 
 function dpm(v, shell) {
@@ -85,8 +85,8 @@ function renderMatrix() {
   const d = +$("mxDist").value;
   $("mxDistVal").textContent = `${d} m`;
   $("mxWho").textContent = `${me.name} · ${me.gun || ""}` +
-    (typeof liveRoster === "function" && liveRoster() && liveRoster().team ? " · przeciwnicy z bieżącej bitwy" : "") +
-    (eng ? ` · typowy dystans trafień Twojej klasy na tej mapie: ${eng.median} m (${eng.p25}–${eng.p75}, n=${eng.n})` : "");
+    (typeof liveRoster === "function" && liveRoster() && liveRoster().team ? ` · ${T("opponents from the current battle")}` : "") +
+    (eng ? ` · ${T("typical hit distance of your class on this map:")} ${eng.median} m (${eng.p25}–${eng.p75}, n=${eng.n})` : "");
 
   const myShells = me.shells;
   const bonus = +$("viewBonus").value;
@@ -111,8 +111,8 @@ function renderMatrix() {
     const seeCls = iSee && heSees ? (iSee > heSees + 15 ? "ok" : iSee + 15 < heSees ? "no" : "mid") : "";
     const cls = st.meta.classes[e.class];
     return `<tr>
-      <td class="name">${extra.includes(key) ? `<button class="x" data-del="${key}" title="usuń">×</button>` : ""}
-        ${esc(e.name)} <small>${TIERS[e.level] || ""} ${cls ? cls.short : ""} · ${battle ? `w bitwie ${battle[key] || 0}×` : `${st.seen[key] || 0}×`}</small></td>
+      <td class="name">${extra.includes(key) ? `<button class="x" data-del="${key}" title="${T("remove")}">×</button>` : ""}
+        ${esc(e.name)} <small>${TIERS[e.level] || ""} ${cls ? cls.short : ""} · ${battle ? T("in battle {n}×", { n: battle[key] || 0 }) : `${st.seen[key] || 0}×`}</small></td>
       <td>${e.hp || "—"}</td>
       <td class="grp">${my(hull[0])}</td>
       <td>${my(tur ? tur[0] : null)}</td>
@@ -126,22 +126,22 @@ function renderMatrix() {
       <td>${his(mh[1])}</td>
       <td>${shotsToKill(theirs, me.hp)}</td>
       <td>${dpmCell(dpm(e, theirs), myDpm, false)}</td>
-      <td class="grp"><span class="pen ${seeCls}" title="Ty wykrywasz jego / on wykrywa Ciebie (na postoju, bez krzaków)">${iSee || "—"} / ${heSees || "—"} m</span></td>
+      <td class="grp"><span class="pen ${seeCls}" title="${T("You spot them / they spot you (stationary, no bushes)")}">${iSee || "—"} / ${heSees || "—"} m</span></td>
     </tr>`;
   };
 
   $("mxTables").innerHTML = Array.from({ length: slots }, (_, n) => `<table>
     <thead>
-      <tr><th class="mshell" colspan="2">Pocisk ${n + 1}: ${shellLabel(myShells[n], d)}</th>
-        <th class="grp" colspan="6">Ty → on</th><th class="grp" colspan="6">On → Ty</th><th class="grp"></th></tr>
-      <tr><th style="text-align:left">Przeciwnik</th><th>HP</th>
-        <th class="grp">kadłub P</th><th>wieża P</th><th>bok</th><th>tył</th>
-        <th title="trafień, by zniszczyć">strzały</th><th title="obrażenia na minutę">DPM</th>
-        <th class="grp">pocisk</th><th>Twój kadłub</th><th>Twoja wieża</th><th>Twój bok</th>
-        <th title="trafień, by zniszczyć">strzały</th><th title="obrażenia na minutę">DPM</th>
-        <th class="grp" title="Ty wykrywasz jego / on wykrywa Ciebie">wykrycie</th></tr>
+      <tr><th class="mshell" colspan="2">${T("Shell {n}:", { n: n + 1 })} ${shellLabel(myShells[n], d)}</th>
+        <th class="grp" colspan="6">${T("You → them")}</th><th class="grp" colspan="6">${T("Them → you")}</th><th class="grp"></th></tr>
+      <tr><th style="text-align:left">${T("Opponent")}</th><th>HP</th>
+        <th class="grp">${T("hull F")}</th><th>${T("turret F")}</th><th>${T("side")}</th><th>${T("rear")}</th>
+        <th title="${T("hits needed to destroy")}">${T("shots")}</th><th title="${T("damage per minute")}">DPM</th>
+        <th class="grp">${T("shell")}</th><th>${T("your hull")}</th><th>${T("your turret")}</th><th>${T("your side")}</th>
+        <th title="${T("hits needed to destroy")}">${T("shots")}</th><th title="${T("damage per minute")}">DPM</th>
+        <th class="grp" title="${T("You spot them / they spot you")}">${T("spotting")}</th></tr>
     </thead>
-    <tbody>${enemies.map((key) => row(key, n)).join("") || `<tr><td colspan="15">Brak danych o przeciwnikach – dodaj ich polem „Dodaj”.</td></tr>`}</tbody></table>`).join("");
+    <tbody>${enemies.map((key) => row(key, n)).join("") || `<tr><td colspan="15">${T("No opponents in the data – add them in the “Add” field.")}</td></tr>`}</tbody></table>`).join("");
   $("mxTables").querySelectorAll("button[data-del]").forEach((b) => b.addEventListener("click", () => {
     const list = JSON.parse(localStorage.getItem("mxExtra") || "[]").filter((k) => k !== b.dataset.del);
     localStorage.setItem("mxExtra", JSON.stringify(list));

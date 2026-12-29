@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .i18n import txt
 from .oscompat import open_shared
 
 BF_KEY = bytes.fromhex("DE72BEA0DE04BEB1DEFEBEEFDEADBEEF")
@@ -124,23 +125,25 @@ def read_header(path: str | Path) -> Replay:
     with open_shared(path) as f:
         head = f.read(8)
         if len(head) < 8:
-            raise ReplayError(f"{path.name}: plik za krótki")
+            raise ReplayError(txt("{file}: file too short", file=path.name))
         magic, n_blocks = struct.unpack("<II", head)
         if n_blocks < 1 or n_blocks > 16:
-            raise ReplayError(f"{path.name}: dziwna liczba bloków ({n_blocks}), magic={magic:#x}")
+            raise ReplayError(txt("{file}: odd number of blocks ({n}), magic={magic}",
+                                  file=path.name, n=n_blocks, magic=hex(magic)))
         blocks = []
         for i in range(n_blocks):
             raw = f.read(4)
             if len(raw) < 4:
-                raise ReplayError(f"{path.name}: urwany blok {i}")
+                raise ReplayError(txt("{file}: block {i} is cut off", file=path.name, i=i))
             (size,) = struct.unpack("<I", raw)
             body = f.read(size)
             if len(body) < size:
-                raise ReplayError(f"{path.name}: urwany blok {i}")
+                raise ReplayError(txt("{file}: block {i} is cut off", file=path.name, i=i))
             try:
                 blocks.append(json.loads(body.decode("utf-8")))
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise ReplayError(f"{path.name}: blok {i} to nie JSON ({exc})") from exc
+                raise ReplayError(txt("{file}: block {i} is not JSON ({error})",
+                                      file=path.name, i=i, error=exc)) from exc
         return Replay(path, blocks, f.tell())
 
 
@@ -150,14 +153,14 @@ def decrypt_stream(replay: Replay) -> bytes:
     raw = replay.path.read_bytes()[replay.data_offset + 8 :]
     raw = raw[: len(raw) - len(raw) % 8]
     if not raw:
-        raise ReplayError(f"{replay.path.name}: brak danych pakietów (replay niezakończony?)")
+        raise ReplayError(txt("{file}: no packet data (unfinished replay?)", file=replay.path.name))
     dec = Blowfish.new(BF_KEY, Blowfish.MODE_ECB).decrypt(raw)
     # out[i] = dec[i] ^ out[i-1]  ==  skumulowany XOR bloków
     chained = np.bitwise_xor.accumulate(np.frombuffer(dec, dtype="<u8")).tobytes()
     try:
         return zlib.decompressobj().decompress(chained)
     except zlib.error as exc:
-        raise ReplayError(f"{replay.path.name}: nie udało się rozpakować pakietów ({exc})") from exc
+        raise ReplayError(txt("{file}: cannot unpack the packets ({error})", file=replay.path.name, error=exc)) from exc
 
 
 def iter_packets(replay: Replay):

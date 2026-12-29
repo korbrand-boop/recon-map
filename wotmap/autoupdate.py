@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 from .config import Config
+from .i18n import txt
 from .heatmap import build
 from .replay import ReplayError, read_header
 
@@ -137,9 +138,10 @@ class AutoUpdater(threading.Thread):
             if not new:
                 return []
             if not self.cfg.classes_file.exists():
-                self.log("auto-update: brak danych z gry (uruchom program od nowa)")
+                self.log(txt("auto-update: no game data (start the program again)"))
                 return []
-            build(new, self.cfg, append=True, log=lambda m: self.log(f"auto-update: {m}"), source="battle")
+            build(new, self.cfg, append=True, source="battle",
+                  log=lambda m: self.log(txt("auto-update: {message}", message=m)))
             self.poll_stamp()
             return new
 
@@ -149,7 +151,7 @@ class AutoUpdater(threading.Thread):
         try:
             self.check()
         except Exception as exc:
-            self.log(f"auto-update: błąd: {exc}")
+            self.log(txt("auto-update: error: {error}", error=exc))
         last_scan = time.monotonic()
         while True:
             fired = self._wake.wait(STAMP_POLL_S)
@@ -161,7 +163,7 @@ class AutoUpdater(threading.Thread):
                     last_scan = time.monotonic()
                     self.check()
                 if self.poll_stamp():
-                    self.log(f"dane przeładowane ({self.last.get('battles', 0)} bitew, "
-                             f"{self.last.get('source') or 'build'})")
+                    self.log(txt("data reloaded (battles: {battles}, {source})",
+                                 battles=self.last.get("battles", 0), source=self.last.get("source") or "build"))
             except Exception as exc:  # wątek nie może umrzeć po cichu
-                self.log(f"auto-update: błąd: {exc}")
+                self.log(txt("auto-update: error: {error}", error=exc))

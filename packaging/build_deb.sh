@@ -20,7 +20,7 @@ install -Dm644 packaging/recon-map.desktop "$P/usr/share/applications/recon-map.
 install -d "$P/usr/share/icons/hicolor/256x256/apps"
 "$PY" packaging/make_icon.py "$P/usr/share/icons/hicolor/256x256/apps/recon-map.png"
 install -m644 LICENSE "$P/usr/share/doc/recon-map/copyright"
-install -m644 README.md config.example.toml "$P/usr/share/doc/recon-map/"
+install -m644 README.md README.pl.md README.de.md config.example.toml "$P/usr/share/doc/recon-map/"
 
 cat > "$P/DEBIAN/control" <<CONTROL
 Package: recon-map
@@ -33,10 +33,10 @@ Recommends: xdg-utils
 Section: games
 Priority: optional
 Homepage: https://github.com/procrastinating-pro/recon-map
-Description: heatmapy pozycji World of Tanks z replayów
- Pokazuje w przeglądarce, gdzie na danej mapie zwykle stoją i giną czołgi
- każdej klasy. Sam wykrywa trwającą bitwę. Nieoficjalne narzędzie fanowskie,
- niezwiązane z Wargaming.net.
+Description: World of Tanks position heatmaps built from replays
+ Shows in a browser where tanks of each class usually stand and die on a map.
+ Detects the current battle by itself. In English, Polish and German.
+ Unofficial fan tool, not affiliated with Wargaming.net.
 CONTROL
 
 cat > "$P/DEBIAN/postinst" <<'SH'

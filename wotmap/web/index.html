@@ -1,25 +1,26 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WoT – mapa taktyczna</title>
+<title>WoT – tactical map</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="topbar">
-  <h1>Mapa taktyczna</h1>
-  <div id="live" class="live off" role="status">Wykrywanie bitwy: …</div>
-  <nav class="views" aria-label="Widok">
-    <button type="button" id="viewMap" aria-pressed="true">Mapa</button>
-    <button type="button" id="viewMatrix" aria-pressed="false" disabled title="Wybierz pojazd, żeby zobaczyć macierz">Macierz starć</button>
+  <h1>Tactical map</h1>
+  <div id="live" class="live off" role="status">Battle detection: …</div>
+  <nav class="views" aria-label="View">
+    <button type="button" id="viewMap" aria-pressed="true">Map</button>
+    <button type="button" id="viewMatrix" aria-pressed="false" disabled title="Choose a vehicle to see the matrix">Matchup matrix</button>
   </nav>
+  <select id="langSel" class="lang" aria-label="Language" title="Language"></select>
   <dl class="hud">
-    <div><dt>Mapa</dt><dd id="hudMap">—</dd></div>
+    <div><dt>Map</dt><dd id="hudMap">—</dd></div>
     <div><dt>Spawn</dt><dd id="hudTeam">—</dd></div>
-    <div><dt>Faza</dt><dd id="hudPhase">—</dd></div>
-    <div><dt>Bitwy w danych</dt><dd id="hudBattles">—</dd></div>
-    <div title="Czas od końca odliczania, w przybliżeniu"><dt>Czas bitwy</dt><dd id="hudClock" class="clock">--:--</dd></div>
+    <div><dt>Phase</dt><dd id="hudPhase">—</dd></div>
+    <div><dt>Battles in data</dt><dd id="hudBattles">—</dd></div>
+    <div title="Approximate time since the countdown ended"><dt>Battle time</dt><dd id="hudClock" class="clock">--:--</dd></div>
   </dl>
 </header>
 <main>
@@ -31,7 +32,7 @@
 
   <section class="board">
     <div class="frame">
-      <canvas id="map" width="900" height="900" aria-label="Minimapa z heatmapami"></canvas>
+      <canvas id="map" width="900" height="900" aria-label="Minimap with heatmaps"></canvas>
       <div id="crossX" class="cross x"></div>
       <div id="crossY" class="cross y"></div>
       <div id="hover" class="hover"></div>
@@ -39,20 +40,20 @@
 
     <section id="matrix" class="matrix" hidden>
       <header class="mhead">
-        <h2>Macierz starć</h2>
+        <h2>Matchup matrix</h2>
         <span id="mxWho" class="mwho"></span>
-        <label class="inline">Dystans <input type="range" id="mxDist" min="25" max="700" step="25" value="200">
+        <label class="inline">Distance <input type="range" id="mxDist" min="25" max="700" step="25" value="200">
           <b id="mxDistVal">200 m</b></label>
-        <label class="inline">Dodaj <input id="mxAdd" list="vehList" placeholder="przeciwnik…" autocomplete="off"></label>
+        <label class="inline">Add <input id="mxAdd" list="vehList" placeholder="opponent…" autocomplete="off"></label>
       </header>
       <div id="mxTables" class="mscroll"></div>
       <p class="mlegend">
-        <span class="pen ok">pewne</span> przebicie ≥ 1,8× pancerza albo przebicie kalibrem (OVM, kaliber &gt; 3× płyta)
-        · <span class="pen mid">zależy od kąta</span> 1,1–1,8×
-        · <span class="pen no">nie</span> &lt; 1,1×.
-        Pancerz nominalny (bez nachylenia), więc realnie bywa grubszy. Przebicie spada liniowo między 100 a 500 m.
-        Strzały i DPM zakładają przebicie; HE bez przebicia zadaje dużo mniej.
-        Wykrywanie liczone na postoju, bez krzaków, z bonusem do widzenia ustawionym w widoku mapy.
+        <span class="pen ok">certain</span> penetration ≥ 1.8× armour, or overmatch (OVM, calibre &gt; 3× plate)
+        · <span class="pen mid">depends on the angle</span> 1.1–1.8×
+        · <span class="pen no">no</span> &lt; 1.1×.
+        Nominal armour (without slope), so in practice it is often thicker. Penetration drops linearly from 100 to 500 m.
+        Shots and DPM assume penetration; HE deals far less without it.
+        Spotting is calculated for stationary tanks, without bushes, with the view bonus set in the map view.
       </p>
     </section>
   </section>
@@ -61,82 +62,83 @@
     <section id="roster" class="roster" hidden></section>
 
     <div class="cols">
-      <label class="row"><input type="checkbox" id="follow" checked> Podążaj za bitwą (auto)</label>
-      <label class="row" title="Czyta z nagrania trwającej bitwy wyłącznie pozycję Twojego pojazdu (nikogo innego).">
-        <input type="checkbox" id="optLivePos" checked> Moja pozycja na żywo</label>
+      <label class="row"><input type="checkbox" id="follow" checked> Follow the battle (auto)</label>
+      <label class="row" title="Reads only your own vehicle's position (nobody else's) from the recording of the current battle.">
+        <input type="checkbox" id="optLivePos" checked> My live position</label>
     </div>
     <div class="grid2">
-      <label>Mapa <select id="mapSel"></select></label>
-      <label>Pojazd <input id="vehIn" list="vehList" placeholder="np. Tiger I" autocomplete="off"></label>
+      <label>Map <select id="mapSel"></select></label>
+      <label>Vehicle <input id="vehIn" list="vehList" placeholder="e.g. Tiger I" autocomplete="off"></label>
     </div>
     <datalist id="vehList"></datalist>
     <div id="vehInfo" class="vehinfo"></div>
     <div class="grid3">
-      <label>Twoja klasa <select id="clsSel"></select></label>
-      <label>Twój spawn <select id="teamSel">
-        <option value="1">Drużyna 1</option>
-        <option value="2">Drużyna 2</option>
+      <label>Your class <select id="clsSel"></select></label>
+      <label>Your spawn <select id="teamSel">
+        <option value="1">Team 1</option>
+        <option value="2">Team 2</option>
       </select></label>
-      <label>Faza bitwy <select id="phaseSel">
-      <option value="auto">Auto (zegar)</option>
-      <option value="early">Początek (0–2 min)</option>
-      <option value="mid">Środek (2–6 min)</option>
-      <option value="late">Koniec (6+ min)</option>
-      <option value="all">Cała bitwa</option>
+      <label>Battle phase <select id="phaseSel">
+      <option value="auto">Auto (clock)</option>
+      <option value="early">Early (0–2 min)</option>
+      <option value="mid">Mid (2–6 min)</option>
+      <option value="late">Late (6+ min)</option>
+      <option value="all">Whole battle</option>
       </select></label>
     </div>
 
     <fieldset>
-      <legend>Warstwy</legend>
+      <legend>Layers</legend>
       <div class="cols">
-      <label class="inline">Znaki <select id="styleSel">
-        <option value="tactical">Taktyczne</option>
-        <option value="heat">Heatmapa</option>
+      <label class="inline">Markings <select id="styleSel">
+        <option value="tactical">Tactical</option>
+        <option value="heat">Heatmap</option>
       </select></label>
-      <label class="layer" title="Czołgi Twojej klasy liczą się tym mocniej, im bliżej są Twojego poziomu: ten sam w pełni, o poziom dalej połowa, o dwa ćwierć, dalej 10%. Wrogowie i pozostałe klasy: tak samo, ale według poziomów całej bitwy.">
+      <label class="layer" title="Tanks of your class count more the closer they are to your tier: same tier in full, one tier away half, two a quarter, further 10%. Enemies and other classes: the same, but by the tiers of the whole battle.">
         <input type="checkbox" id="optTier" checked>
-        Ważenie po poziomie</label>
+        Weight by tier</label>
       </div>
       <div id="layers" class="cols"></div>
       <div class="sep"></div>
       <div class="cols">
       <label class="layer"><input type="checkbox" id="optSymbols" checked>
-        <span class="sw sym">◇</span>Znaki: wróg ◇, Ty ▭, HD</label>
-      <label class="layer" title="Tylko dla arty: gdzie warto widzieć sojuszników danego typu. Miejsca pochodzą z zakończonych bitew i terenu, nie z pozycji sojuszników w trwającej bitwie.">
+        <span class="sw sym">◇</span>Symbols: enemy ◇, you ▭, HD</label>
+      <label class="layer" title="Artillery only: where allies of each type are worth having. The spots come from finished battles and terrain, not from ally positions in the current battle.">
         <input type="checkbox" id="optCommand" checked>
-        <span class="sw cmd">▭</span>Widok dowódcy (arta)</label>
-      <label class="layer" title="Kiedy wróg najwcześniej dociera w dane miejsce"><input type="checkbox" id="optPhase" checked>
-        <span class="sw dash"></span>Linie fazowe wroga</label>
+        <span class="sw cmd">▭</span>Commander view (artillery)</label>
+      <label class="layer" title="When the enemy reaches a place at the earliest"><input type="checkbox" id="optPhase" checked>
+        <span class="sw dash"></span>Enemy phase lines</label>
       <label class="layer"><input type="checkbox" id="optOwnPhase" checked>
-        <span class="sw dash own"></span>Linie fazowe Twoje</label>
-      <label class="layer" title="Przyciemnione = tego nie widać z punktu analizy. Dla arty: szare pasy z obrysem = pocisk nie doleci. Liczone automatycznie."><input type="checkbox" id="optLos" checked>
-        <span class="sw los"></span>Pole widzenia / ostrzału</label>
+        <span class="sw dash own"></span>Your phase lines</label>
+      <label class="layer" title="Darkened = not visible from the analysis point. For artillery: grey stripes with an outline = the shell does not reach. Calculated automatically."><input type="checkbox" id="optLos" checked>
+        <span class="sw los"></span>Field of view / fire</label>
       </div>
       <div id="origin" class="vehinfo"></div>
     </fieldset>
 
     <fieldset>
-      <legend>Okręgi zasięgu</legend>
+      <legend>Range circles</legend>
       <div class="grid3">
-        <label>Działo [m] <input type="number" id="range" value="0" min="0" max="2000" step="10"></label>
-        <label>Widzenie [m] <input type="number" id="view" value="445" min="0" max="600" step="5"></label>
-      <label title="Załoga (np. 100% + Braterstwo), optyka/lornetka. Gra i tak ucina widzenie na 445 m.">
-        Bonus do widzenia
+        <label>Gun [m] <input type="number" id="range" value="0" min="0" max="2000" step="10"></label>
+        <label>View [m] <input type="number" id="view" value="445" min="0" max="600" step="5"></label>
+      <label title="Crew (e.g. 100% + Brothers in Arms), optics/binoculars. The game caps spotting at 445 m anyway.">
+        View bonus
         <select id="viewBonus">
-          <option value="0">bez bonusów</option>
-          <option value="0.1" selected>+10% (załoga)</option>
-          <option value="0.2">+20% (+ optyka)</option>
-          <option value="0.3">+30% (maks.)</option>
+          <option value="0">no bonuses</option>
+          <option value="0.1" selected>+10% (crew)</option>
+          <option value="0.2">+20% (+ optics)</option>
+          <option value="0.3">+30% (max)</option>
         </select>
       </label>
       </div>
-      <div class="clear"><span class="info">Kliknij mapę, żeby liczyć z innego punktu.</span>
-        <button id="clearRange" type="button" title="Wraca do liczenia automatycznego">Wyczyść</button></div>
+      <div class="clear"><span class="info">Click the map to calculate from another point.</span>
+        <button id="clearRange" type="button" title="Returns to the automatic point">Clear</button></div>
     </fieldset>
 
     <p id="info" class="info"></p>
   </div></aside>
 </main>
+<script src="/lang.js"></script>
 <script src="/tactical.js"></script>
 <script src="/matrix.js"></script>
 <script src="/command.js"></script>

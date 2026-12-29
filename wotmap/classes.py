@@ -1,4 +1,4 @@
-"""Klasy pojazdów w WoT i ich nazwy w UI."""
+"""Klasy pojazdów w WoT i ich nazwy w UI (angielskie; stronę tłumaczy web/lang.js)."""
 
 # Kolejność = indeks w tablicach heatmap. Nie zmieniaj bez przebudowy danych.
 CLASSES = ("lightTank", "mediumTank", "heavyTank", "AT-SPG", "SPG")
@@ -6,11 +6,11 @@ LT, MT, HT, TD, SPG = range(len(CLASSES))
 
 SHORT = {LT: "LT", MT: "MT", HT: "HT", TD: "TD", SPG: "SPG"}
 LABELS = {
-    LT: "Lekki (LT)",
-    MT: "Średni (MT)",
-    HT: "Ciężki (HT)",
-    TD: "Niszczyciel czołgów (TD)",
-    SPG: "Artyleria (SPG)",
+    LT: "Light tank (LT)",
+    MT: "Medium tank (MT)",
+    HT: "Heavy tank (HT)",
+    TD: "Tank destroyer (TD)",
+    SPG: "Artillery (SPG)",
 }
 
 

@@ -32,6 +32,7 @@ import numpy as np
 
 from .classes import CLASSES
 from .config import Config
+from .i18n import txt, use
 from .oscompat import lock, replace, unlock
 from .replay import Hit, Replay, ReplayError, read_battle, read_header
 
@@ -39,8 +40,8 @@ FORMAT = 5          # zmiana układu danych = pełna przebudowa (wot.sh robi to 
 # Tryby, z których budujemy heatmapy. Spotkaniowa, szturm i Natarcie używają tych samych
 # map z innymi bazami i spawnami, więc zepsułyby pozycje i czasy dotarcia.
 STANDARD_MODES = ("ctf", "ctf30x30")
-MODE_NAMES = {"domination": "bitwa spotkaniowa", "assault": "szturm", "assault2": "szturm (wariant 2)",
-              "epic": "linia frontu", "comp7": "Natarcie 7 na 7", "maps_training": "trening map"}
+MODE_NAMES = {"domination": "encounter battle", "assault": "assault", "assault2": "assault (variant 2)",
+              "epic": "frontline", "comp7": "Onslaught 7 vs 7", "maps_training": "map training"}
 PHASES = ("early", "mid", "late")
 KINDS = ("occ", "stat", "good", "dmg", "death")
 OCC, STAT, GOOD, DMG, DEATH = range(len(KINDS))
@@ -126,7 +127,7 @@ def other_mode(replay: Replay) -> str | None:
     mode = replay.header.get("gameplayID")
     if not mode or mode in STANDARD_MODES:
         return None
-    return MODE_NAMES.get(mode, str(mode))
+    return txt(MODE_NAMES.get(mode, str(mode)))
 
 
 def battle_meta(path: Path, replay: Replay, specs: dict, cfg: Config) -> dict:
@@ -321,10 +322,11 @@ def add_replay(grid: MapGrid, replay: Replay, tracks, classes: dict[str, int], c
 
 def _parse(path: Path, cfg: Config):
     """Czyta jeden replay (też w osobnym procesie). Zwraca (replay, tracks, hits) albo błąd."""
+    use(cfg.language)   # osobny proces na Windowsie nie zna języka ustawionego w głównym
     try:
         replay = read_header(path)
         if not replay.map_name:
-            raise ReplayError("brak nazwy mapy")
+            raise ReplayError(txt("no map name"))
         tracks, hits = collect(replay, cfg)
         return replay, tracks, hits
     except ReplayError as exc:
@@ -347,7 +349,7 @@ def build(replay_files: list[Path], cfg: Config, append: bool = False, log=print
     """Domyślnie liczy od zera. append=True dokłada do istniejących heatmap
     (nie podawaj wtedy tych samych replayów drugi raz). Zwraca podsumowanie."""
     if not cfg.classes_file.exists():
-        raise FileNotFoundError("brak data/vehicle_classes.json – najpierw uruchom `extract`")
+        raise FileNotFoundError(txt("data/vehicle_classes.json is missing – run `extract` first"))
     with build_lock(cfg):
         return _build(replay_files, cfg, append, log, source)
 
@@ -372,7 +374,7 @@ def _build(replay_files, cfg, append, log, source) -> dict:
             log(f"  {n}/{len(replay_files)}…")
         if isinstance(res, str):
             skipped += 1
-            log(f"  pomijam {path.name}: {res}")
+            log(txt("  skipping {name}: {reason}", name=path.name, reason=res))
             continue
         replay, tracks, battle_hits = res
         mode = other_mode(replay)
@@ -394,7 +396,7 @@ def _build(replay_files, cfg, append, log, source) -> dict:
                     bounds = json.loads(meta.read_text(encoding="utf-8"))["bounds"]
                 else:
                     bounds = _fallback_bounds(tracks)
-                    log(f"  UWAGA: brak meta dla {name}, granice zgadnięte: {bounds}")
+                    log(txt("  WARNING: no meta for {name}, bounds guessed: {bounds}", name=name, bounds=bounds))
                 grids[name] = BattleStore(name, bounds, cfg.grid)
         store = grids[name]
         battle, by_tier = store.empty(), {}
@@ -438,11 +440,13 @@ def _build(replay_files, cfg, append, log, source) -> dict:
         tmp.write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
         replace(tmp, cfg.build_stamp)
 
-    log(f"Użyte replaye: {used}, błędne: {skipped}, bez pozycji: {no_pos}, mapy: {len(grids)}, "
-        f"trafienia z pozycją strzelca: {hits} ({time.time() - started:.1f} s)")
+    log(txt("Replays used: {used}, broken: {skipped}, without positions: {no_pos}, maps: {maps}, "
+            "hits with a shooter position: {hits} ({seconds} s)", used=used, skipped=skipped, no_pos=no_pos,
+            maps=len(grids), hits=hits, seconds=f"{time.time() - started:.1f}"))
     if modes:
-        log("Pominięte, bo to nie tryb standardowy: " + ", ".join(f"{m} ({n})" for m, n in modes.most_common()))
+        log(txt("Skipped, not the standard mode: {modes}",
+                modes=", ".join(f"{m} ({n})" for m, n in modes.most_common())))
     if no_pos and not used:
-        log("Żaden replay nie dał pozycji: format pakietów pewnie się zmienił.\n"
-            "Uruchom `python -m wotmap inspect <replay>` i ustaw position_packet/position_offset w config.toml.")
+        log(txt("No replay had any positions: the packet format has probably changed.\n"
+                "Run `python -m wotmap inspect <replay>` and set position_packet/position_offset in config.toml."))
     return summary

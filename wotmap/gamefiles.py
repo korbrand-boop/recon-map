@@ -17,6 +17,7 @@ import zipfile
 from pathlib import Path
 
 from . import packed_xml
+from .i18n import txt
 from .classes import class_from_tags
 
 # Zmiana tego, co wyciągamy z gry = ponowny extract (wot.sh porównuje z data/.extract_version).
@@ -34,7 +35,7 @@ class GameFiles:
         self.game_dir = Path(game_dir)
         self.res = self.game_dir / "res"
         if not self.res.is_dir():
-            raise FileNotFoundError(f"brak katalogu {self.res} – to nie wygląda na katalog WoT")
+            raise FileNotFoundError(txt("folder {path} is missing – this does not look like the WoT folder", path=self.res))
         self.index: dict[str, tuple[Path, str]] = {}  # ścieżka małymi literami -> (pkg, nazwa w zip)
         self._open: dict[Path, zipfile.ZipFile] = {}
         for pkg in sorted((self.res / "packages").glob("*.pkg")):
@@ -93,10 +94,10 @@ def _team_points(node: packed_xml.Node | None) -> dict[str, list[list[float]]]:
 def parse_arena(root: packed_xml.Node) -> dict:
     bbox = next((n for n in root.walk() if n.name == "boundingBox"), None)
     if bbox is None:
-        raise ValueError("brak boundingBox")
+        raise ValueError(txt("no boundingBox"))
     bl, ur = _xy(bbox.text("bottomLeft")), _xy(bbox.text("upperRight"))
     if not bl or not ur:
-        raise ValueError("niepełny boundingBox")
+        raise ValueError(txt("incomplete boundingBox"))
     # standardowa bitwa = 'ctf'; starszy format trzyma to w korzeniu
     scope = root.find("gameplayTypes/ctf") or root
     return {
@@ -338,7 +339,8 @@ def extract_specs(gf: GameFiles, classes: dict[str, int], log=print) -> dict[str
                 failed += 1
             specs[key] = spec
     with_range = sum(1 for s in specs.values() if "range" in s)
-    log(f"Parametry pojazdów: {len(specs)} (z zasięgiem działa: {with_range}, błędy: {failed})")
+    log(txt("Vehicle parameters: {n} (with gun range: {ranged}, errors: {failed})",
+            n=len(specs), ranged=with_range, failed=failed))
     return specs
 
 
@@ -355,11 +357,11 @@ def _chunk_heights(raw: bytes):
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         data = z.read("terrain2/heights")
     if data[:3] != b"hmp":
-        raise ValueError("nieznany format wysokości")
+        raise ValueError(txt("unknown height format"))
     png = data.index(b"\x89PNG")
     a = np.array(Image.open(io.BytesIO(data[png:])))
     if a.ndim != 3 or a.shape[2] != 4:
-        raise ValueError("nieoczekiwany PNG wysokości")
+        raise ValueError(txt("unexpected height PNG"))
     return np.ascontiguousarray(a).view("<i4").reshape(a.shape[:2]).astype(np.float32) / 1000.0
 
 
@@ -422,7 +424,7 @@ def _sections(b: bytes) -> dict[str, tuple[int, int]]:
     import struct
 
     if b[:4] != b"BWTB":
-        raise ValueError("space.bin: zły nagłówek")
+        raise ValueError(txt("space.bin: bad header"))
     n = struct.unpack_from("<I", b, 0x14)[0]
     out = {}
     for i in range(n):
@@ -503,7 +505,7 @@ def extract_obstacles(gf: GameFiles, map_name: str, h, x0: float, z0: float, ste
     mi = _tables(b, sec["BSMI"])
     arr = lambda t, dt="<u4": np.frombuffer(b, dtype=dt, count=t[1] * (t[0] // 4), offset=t[2]).reshape(t[1], t[0] // 4)
     if len(mo) < 10 or len(mi) < 4 or mo[4][0] != 24 or mi[0][0] != 64 or mi[3][0] != 8:
-        raise ValueError("space.bin: nieznany układ tablic BSMI/BSMO")
+        raise ValueError(txt("space.bin: unknown layout of the BSMI/BSMO tables"))
     lods, bbox, lod_ren, ren = arr(mo[0]), arr(mo[4], "<f4"), arr(mo[8]), arr(mo[9])
     mats = np.frombuffer(b, dtype="<f4", count=mi[0][1] * 16, offset=mi[0][2]).reshape(-1, 4, 4)
     model_of = arr(mi[3])[:, 0]
@@ -561,16 +563,16 @@ def extract_minimap(gf: GameFiles, map_name: str, out: Path) -> bool:
 
 def extract_all(game_dir: Path, data_dir: Path, log=print) -> None:
     gf = GameFiles(game_dir)
-    log(f"Zindeksowano {len(gf.index)} plików z {gf.res / 'packages'}")
+    log(txt("Indexed {n} files from {path}", n=len(gf.index), path=gf.res / "packages"))
 
     ids: dict[int, str] = {}
     classes = extract_classes(gf, ids)
     if not classes:
-        log("UWAGA: nie znaleziono list.xml – klasy pojazdów nieznane")
+        log(txt("WARNING: list.xml not found – vehicle classes unknown"))
     data_dir.mkdir(parents=True, exist_ok=True)
     (data_dir / "vehicle_classes.json").write_text(json.dumps(classes, indent=0, sort_keys=True), encoding="utf-8")
     (data_dir / "vehicle_ids.json").write_text(json.dumps({str(k): v for k, v in sorted(ids.items())}, indent=0), encoding="utf-8")
-    log(f"Klasy pojazdów: {len(classes)}, identyfikatory: {len(ids)}")
+    log(txt("Vehicle classes: {classes}, identifiers: {ids}", classes=len(classes), ids=len(ids)))
     specs = extract_specs(gf, classes, log)
     (data_dir / "vehicle_specs.json").write_text(json.dumps(specs, ensure_ascii=False, sort_keys=True, indent=0), encoding="utf-8")
 
@@ -584,7 +586,7 @@ def extract_all(game_dir: Path, data_dir: Path, log=print) -> None:
         try:
             meta = parse_arena(packed_xml.parse(gf.read(path)))
         except (ValueError, packed_xml.PackedXmlError) as exc:
-            log(f"  pomijam {name}: {exc}")
+            log(txt("  skipping {name}: {reason}", name=name, reason=exc))
             continue
         mdir = maps_dir / name
         mdir.mkdir(parents=True, exist_ok=True)
@@ -601,7 +603,7 @@ def extract_all(game_dir: Path, data_dir: Path, log=print) -> None:
             try:
                 obs = extract_obstacles(gf, name, h, x0, z0, step)
             except (ValueError, IndexError, KeyError) as exc:
-                log(f"  {name}: budynki pominięte ({exc})")
+                log(txt("  {name}: buildings skipped ({error})", name=name, error=exc))
                 obs = None
             if obs is not None:
                 extra["obj_dm"] = to_dm(obs[0])
@@ -612,4 +614,4 @@ def extract_all(game_dir: Path, data_dir: Path, log=print) -> None:
         ok += 1
     gf.close()
     (data_dir / ".extract_version").write_text(str(EXTRACT_VERSION), encoding="utf-8")
-    log(f"Mapy: {ok}, z ukształtowaniem terenu: {terrains}")
+    log(txt("Maps: {ok}, with terrain: {terrains}", ok=ok, terrains=terrains))

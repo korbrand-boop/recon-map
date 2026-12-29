@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .config import Config
 from .heatmap import all_replays, build, format_ok, other_mode
+from .i18n import txt
 from .replay import Replay, ReplayError, iter_positions, read_header
 
 MIN_VEHICLES = 10        # mniejsze bitwy (trening, Onslaught 7v7) nie pasują do heatmap
@@ -29,11 +30,11 @@ def check_replay(path: Path, cfg: Config) -> tuple[Replay | None, str | None]:
     except ReplayError as exc:
         return None, str(exc)
     if not r.map_name:
-        return None, "brak nazwy mapy"
+        return None, txt("no map name")
     if mode := other_mode(r):
-        return None, f"inny tryb bitwy ({mode})"
+        return None, txt("different battle mode ({mode})", mode=mode)
     if len(r.vehicles) < MIN_VEHICLES:
-        return None, f"za mało pojazdów ({len(r.vehicles)})"
+        return None, txt("too few vehicles ({n})", n=len(r.vehicles))
     known = total = 0
     try:
         for _clock, vid, *_ in iter_positions(r, cfg.position_packet, cfg.position_offset):
@@ -45,7 +46,7 @@ def check_replay(path: Path, cfg: Config) -> tuple[Replay | None, str | None]:
         return None, str(exc)
     if total < 100 or known / total < MIN_KNOWN_SHARE:
         ver = r.header.get("clientVersionFromExe", "?")
-        return None, f"nieobsługiwany format pakietów (wersja gry {ver})"
+        return None, txt("unsupported packet format (game version {version})", version=ver)
     return r, None
 
 
@@ -86,20 +87,21 @@ def import_replays(paths: list[Path], cfg: Config, log=print) -> dict:
         if reason:
             tmp.unlink()
             rejected[reason.split(":")[-1].strip()] += 1
-            log(f"  odrzucam {name}: {reason}")
+            log(txt("  rejecting {name}: {reason}", name=name, reason=reason))
             continue
         tmp.rename(dest)
         have.add(digest)
         new.append(dest)
 
-    log(f"Nowe replaye: {len(new)}, już były: {dupes}, odrzucone: {sum(rejected.values())}")
+    log(txt("New replays: {new}, already there: {dupes}, rejected: {rejected}",
+            new=len(new), dupes=dupes, rejected=sum(rejected.values())))
     for reason, n in rejected.most_common(5):
         log(f"  {n}× {reason}")
     summary = {"new": len(new), "duplicates": dupes, "rejected": sum(rejected.values())}
     if new and not format_ok(cfg):
-        log("Heatmapy mają stary format – przebudowuję wszystko…")
+        log(txt("The heatmaps have an old format – rebuilding everything…"))
         summary["build"] = build(all_replays(cfg), cfg, log=log, source="import")
     elif new:
-        log("Dokładam do heatmap…")
+        log(txt("Adding to the heatmaps…"))
         summary["build"] = build(new, cfg, append=True, log=log, source="import")
     return summary

@@ -70,7 +70,7 @@ def main():
                     packets.append(position_packet(t + 0.1, vid, x + rng.gauss(0, 0.5), z + rng.gauss(0, 0.5)))
                 vehicles[str(vid)]["_alive"] = die >= 600
         results = [{}, {k: {"isAlive": v.pop("_alive")} for k, v in vehicles.items()}]
-        header = {"mapName": "demo", "mapDisplayName": "Demo (dane losowe)", "playerName": f"p{100 if b % 2 else 200}",
+        header = {"mapName": "demo", "mapDisplayName": "Demo (random data)", "playerName": f"p{100 if b % 2 else 200}",
                   "vehicles": vehicles, "dateTime": f"{b}"}
         files.append(write_replay(tmp / f"{b}.wotreplay", header, packets, results))
     build(files, cfg)

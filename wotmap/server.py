@@ -22,6 +22,7 @@ from .terrain import Terrain, arty_reach, viewshed
 from .config import Config
 from .heatmap import PHASES, MapGrid
 from .autoupdate import AutoUpdater
+from .i18n import txt
 from .live import LiveWatcher
 
 # na stałe, bo mimetypes na Windowsie czyta rejestr, a tam .js/.css bywają zepsute
@@ -288,6 +289,7 @@ def make_handler(app: App):
             if p == "/api/meta":
                 return self._json({
                     "classes": [{"id": i, "short": SHORT[i], "label": LABELS[i]} for i in range(len(CLASSES))],
+                    "language": app.cfg.language,
                     "phases": list(PHASES) + ["all"],
                     "phase_bounds": [app.cfg.phase_early, app.cfg.phase_mid],
                     "maps": app.maps(),
@@ -299,9 +301,9 @@ def make_handler(app: App):
                 try:
                     x, z, r = float(q.get("x", "")), float(q.get("z", "")), float(q.get("r", "445"))
                 except ValueError:
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 if not SAFE_NAME.match(name) or not (0 < r <= 1500):
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 return self._json(app.los(name, x, z, r))
             if p == "/api/reach":
                 # arta: gdzie pocisk z danej pozycji doleci (tor lotu nad terenem)
@@ -310,9 +312,9 @@ def make_handler(app: App):
                     x, z = float(q.get("x", "")), float(q.get("z", ""))
                     v, g, el = float(q.get("v", "")), float(q.get("g", "")), float(q.get("elev", "45"))
                 except ValueError:
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 if not SAFE_NAME.match(name) or not (50 <= v <= 3000 and 1 <= g <= 500 and 1 <= el <= 90):
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 return self._json(app.reach(name, x, z, v, g, el))
             if p == "/api/vehicles":
                 # parametry z plików gry: zasięg widzenia, zasięg działa, prędkość pocisku
@@ -322,11 +324,11 @@ def make_handler(app: App):
                 try:
                     me, team = int(q.get("cls", "1")), int(q.get("team", "1"))
                 except ValueError:
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 phase = q.get("phase", "all")
                 if (not SAFE_NAME.match(name) or me not in range(len(CLASSES))
                         or team not in (1, 2) or phase not in (*PHASES, "all")):
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 try:
                     tier = int(q.get("tier", "0"))
                 except ValueError:
@@ -347,10 +349,10 @@ def make_handler(app: App):
                     team, tier = int(q.get("team", "1")), int(q.get("tier", "0"))
                     origin = (float(q["x"]), float(q["z"])) if "x" in q and "z" in q else None
                 except ValueError:
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 if (not SAFE_NAME.match(name) or team not in (1, 2)
                         or (origin and not all(abs(v) <= MAX_COORD for v in origin))):
-                    return self._json({"error": "zły parametr"}, HTTPStatus.BAD_REQUEST)
+                    return self._json({"error": "bad parameter"}, HTTPStatus.BAD_REQUEST)
                 tags = lambda key: sorted(t for t in q.get(key, "").split(",") if TAG_OK.match(t))[:15]
                 return self._json(app.command(
                     name, team, max(0, min(11, tier)), next(iter(tags("veh")), ""),
@@ -374,10 +376,10 @@ def serve(cfg: Config, on_ready=None) -> None:
     app.watcher.start()
     app.updater.start()  # auto-update po bitwie (gdy jest game_dir) + przeładowanie po imporcie
     live = (f"{cfg.game_dir}/game.log + replays/temp.wotreplay" if cfg.game_dir
-            else "wyłączone (ustaw game_dir w config.toml)")
-    print(f"Serwer: http://127.0.0.1:{cfg.port}\nWykrywanie bitwy: {live}", flush=True)
+            else txt("off (set game_dir in config.toml)"))
+    print(txt("Server: {url}\nBattle detection: {live}", url=f"http://127.0.0.1:{cfg.port}", live=live), flush=True)
     if cfg.live_replays_dir:
-        print("Auto-update heatmap po każdej bitwie: włączony", flush=True)
+        print(txt("Heatmap auto-update after every battle: on"), flush=True)
     if on_ready:
         on_ready()  # gniazdo już nasłuchuje
     try:

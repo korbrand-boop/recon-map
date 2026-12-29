@@ -345,5 +345,5 @@ function arrivalHint(tac, fx, fy) {
     const n = g.length, t = g[Math.min(n - 1, Math.floor(fy * n))][Math.min(n - 1, Math.floor(fx * n))];
     if (t >= 0) parts.push(`${CLS_SHORT[cls]} ${fmtTime(t)}`);
   }
-  return parts.length ? `wróg najwcześniej: ${parts.join(" · ")}` : null;
+  return parts.length ? T("enemy at the earliest: {times}", { times: parts.join(" · ") }) : null;
 }

@@ -17,28 +17,29 @@ SPG_TARGET_WEIGHTS = {LT: 0.4, MT: 0.7, HT: 1.0, TD: 1.0, SPG: 0.6}
 
 
 def layer_specs(me: int) -> list[dict]:
-    """Definicje warstw: (rodzaj danych, drużyna 'own'/'enemy', klasy z wagami)."""
+    """Definicje warstw: (rodzaj danych, drużyna 'own'/'enemy', klasy z wagami).
+    Nazwy są po angielsku, tłumaczy je strona (web/lang.js)."""
     if me == SPG:
         return [
-            dict(id="targets", label="Najczęstsze cele (wróg stoi w miejscu)", color="#ff3b30",
+            dict(id="targets", label="Most common targets (enemy standing still)", color="#ff3b30",
                  kind=STAT, team="enemy", weights=SPG_TARGET_WEIGHTS),
-            dict(id="positions", label="Pozycje arty: przeżywa i zadaje obrażenia", color="#00e5ff",
+            dict(id="positions", label="Artillery positions: survives and deals damage", color="#00e5ff",
                  kind=GOOD, damage=True, team="own", weights={SPG: 1.0}),
-            dict(id="counter", label="Gdzie stoi wroga arta (kontr-arta)", color="#bf5af2",
+            dict(id="counter", label="Where enemy artillery stands (counter-battery)", color="#bf5af2",
                  kind=OCC, team="enemy", weights={SPG: 1.0}, default=False),
-            dict(id="deaths", label="Gdzie ginie arta", color="#ffffff", style="marks",
+            dict(id="deaths", label="Where artillery dies", color="#ffffff", style="marks",
                  kind=DEATH, team="own", weights={SPG: 1.0}, default=False),
         ]
     return [
-        dict(id="positions", label="Dobre pozycje: przeżywalność + zadane obrażenia", color="#00e5ff",
+        dict(id="positions", label="Good positions: survival + damage dealt", color="#00e5ff",
              kind=GOOD, damage=True, team="own", weights={me: 1.0}),
-        dict(id="enemies", label="Gdzie zwykle są wrogowie", color="#ff3b30",
+        dict(id="enemies", label="Where enemies usually are", color="#ff3b30",
              kind=OCC, team="enemy", weights={c: 1.0 for c in NON_SPG}),
-        dict(id="td", label="Linie strzału wrogich TD", color="#ffd60a",
+        dict(id="td", label="Enemy TD firing lines", color="#ffd60a",
              kind=STAT, team="enemy", weights={TD: 1.0}),
-        dict(id="arty", label="Strefy ostrzału wrogiej arty (gdzie stoi Twoja drużyna)", color="#bf5af2",
+        dict(id="arty", label="Enemy artillery fire zones (where your team stands)", color="#bf5af2",
              kind=STAT, team="own", weights={c: 1.0 for c in NON_SPG}),
-        dict(id="deaths", label="Gdzie najczęściej ginie Twoja klasa", color="#ffffff", style="marks",
+        dict(id="deaths", label="Where your class dies most", color="#ffffff", style="marks",
              kind=DEATH, team="own", weights={me: 1.0}, default=False),
     ]
 
@@ -276,7 +277,7 @@ def tactical(grid: MapGrid, me: int, team: int, phase: str, terrain=None,
         src = [(*_cell_xy(grid, r, c), v) for r, c, v in tr.local_maxima(spg / spg.max(), 10, 0.15, 3)]
         cover = tr.arty_cover(terrain, grid.bounds, src, *arty, n=grid.grid)
         cover = np.where(own_presence > 0.04, cover, 0) * (cover >= 0.5)
-        layers.append({"id": "cover", "label": "Osłona terenu przed wrogą artą", "color": "#30d158",
+        layers.append({"id": "cover", "label": "Terrain cover from enemy artillery", "color": "#30d158",
                        "style": "hatch", "default": bool(me != SPG), "unit": "seconds", "total": int(cover.sum() > 0),
                        "damage": 0, "n": int(grid.counts[enemy, SPG]), "low": _low(grid, enemy, [SPG]),
                        "grid": np.round(cover, 2).tolist()})

@@ -4,11 +4,7 @@
 // z zakończonych bitew, terenu, składu drużyny z ekranu ładowania i miejsca Twojej arty.
 
 const ALLY = "#5fe0c8";   // inny niż niebieskie P1–P3, bo to nie są miejsca dla Ciebie
-const ROLE_NAMES = {
-  sniper: ["snajperski", "snajperskie"], assault: ["szturmowy", "szturmowe"], support: ["wsparcia", "wsparcia"],
-  universal: ["uniwersalny", "uniwersalne"], break: ["przełamania", "przełamania"], wheeled: ["kołowy", "kołowe"],
-};
-const SITE_NAMES = { open: "otwarta linia strzału", closed: "osłony po bokach", mixed: "teren mieszany" };
+const SITE_NAMES = { open: "open line of fire", closed: "cover on the sides", mixed: "mixed terrain" };
 
 // Skąd arta ma wspierać: kliknięty punkt albo jej pozycja na żywo, a dopóki stoi na spawnie
 // (tam budynki zwykle zasłaniają wszystko), pozycja P, do której ma pojechać.
@@ -18,7 +14,7 @@ function commandOrigin() {
   if (!o || !auto || o.kind === "click" || o.kind === "auto") return o;
   const L = liveHere(), spawn = L && L.spawn;
   const left = o.kind === "live" && spawn && Math.hypot(o.xy[0] - spawn[0], o.xy[1] - spawn[1]) > LEFT_SPAWN_M;
-  return left ? o : { xy: auto.xy, kind: "auto", label: `${auto.label}, dopóki stoisz na spawnie` };
+  return left ? o : { xy: auto.xy, kind: "auto", label: T("{label}, while you are at the spawn", { label: auto.label }) };
 }
 
 function commandParams() {
@@ -59,26 +55,27 @@ async function updateCommand() {
 
 function commandTitle(r) {
   const cls = CLS_SHORT[r.cls], many = r.vehicles.length > 1 ? 1 : 0;
-  if (r.cls === 0 && !r.role) return `${cls} ${many ? "gąsienicowe" : "gąsienicowy"}`;
-  return ROLE_NAMES[r.role] ? `${cls} ${ROLE_NAMES[r.role][many]}` : cls;
+  const role = ROLE_NAMES[LANG][r.cls === 0 && !r.role ? "tracked" : r.role];
+  return role ? `${cls} ${role[many]}` : cls;
 }
 
 function commandBits(r) {
   const bits = [];
   if (r.kind === "fire") {
-    if (r.battles) bits.push(`<span class="${r.battles > 1 ? "" : "mid"}">z ${r.battles} ${r.battles === 1 ? "bitwy" : "bitew"}</span>`);
+    if (r.battles) bits.push(`<span class="${r.battles > 1 ? "" : "mid"}">${fromBattles(r.battles)}</span>`);
     if (r.support !== null && r.support !== undefined) {
       const c = r.support >= 70 ? "ok" : r.support >= 45 ? "mid" : "no";
-      bits.push(`<span class="${c}">wesprzesz ${r.support}% celów w pobliżu</span>`);
+      bits.push(`<span class="${c}">${T("you support {n}% of nearby targets", { n: r.support })}</span>`);
     }
-    if (r.site) bits.push(SITE_NAMES[r.site]);
+    if (r.site) bits.push(T(SITE_NAMES[r.site]));
     if (r.hd) bits.push("hull-down");
   } else {
-    bits.push(r.kind === "route" ? `trasa ${r.length} m, tu zawraca` : "stanowisko obserwacyjne");
-    bits.push(`widzi ${r.see}% typowych celów` + (r.see ? `, z nich trafisz ${Math.round((100 * r.joint) / r.see)}%` : ""));
+    bits.push(r.kind === "route" ? T("route {n} m, turns back here", { n: r.length }) : T("observation post"));
+    bits.push(T("sees {n}% of typical targets", { n: r.see }) +
+      (r.see ? T(", you can hit {n}% of them", { n: Math.round((100 * r.joint) / r.see) }) : ""));
   }
-  if (r.own !== null && r.own !== undefined) bits.push(`dojazd ~${fmtS(r.own)}`);
-  if (r.cover) bits.push("osłona przed wrogą artą");
+  if (r.own !== null && r.own !== undefined) bits.push(T("arrival ~{time}", { time: fmtS(r.own) }));
+  if (r.cover) bits.push(T("cover from enemy artillery"));
   return bits;
 }
 
@@ -86,15 +83,15 @@ function renderCommand() {
   const box = $("command"), cmd = st.command;
   if (!cmd || !cmd.rows.length) { box.hidden = true; return; }
   const name = (t) => esc((st.specs[t] && st.specs[t].name) || t.split(":")[1]);
-  const rows = cmd.rows.map((r) => `<div class="row ${r.label === st.commandPick ? "on" : ""}" data-label="${r.label}" title="Kliknij, by wyróżnić na mapie">
+  const rows = cmd.rows.map((r) => `<div class="row ${r.label === st.commandPick ? "on" : ""}" data-label="${r.label}" title="${T("Click to highlight on the map")}">
       <span class="tag">${r.label}</span><span><b>${commandTitle(r)}</b>${r.vehicles.length ? `: ${r.vehicles.map(name).join(", ")}` : ""}
       <small>${commandBits(r).join(" · ")}</small></span></div>`);
-  const notes = [cmd.live ? "Czołgi z listy na ekranie ładowania."
-                          : "Bez trwającej bitwy: typowe rodzaje czołgów."];
-  if (cmd.from) notes.push(`Twoje wsparcie liczone z: ${esc(cmd.from)}.`);
-  if (cmd.missing.length) notes.push(`Bez miejsca (za mało danych albo stąd nie dosięgasz celów): ${cmd.missing.map(commandTitle).join(", ")}.`);
-  notes.push("Pierwsze 2 minuty, Twoja połowa mapy. Podpowiedź z dawnych bitew i terenu (bez krzaków), nie ranking.");
-  box.innerHTML = `<h3>Widok dowódcy · pierwsze starcie</h3>${rows.join("")}<div class="note">${notes.join(" ")}</div>`;
+  const notes = [cmd.live ? T("Tanks from the loading-screen list.")
+                          : T("No battle in progress: typical kinds of tanks.")];
+  if (cmd.from) notes.push(T("Your support calculated from: {label}.", { label: esc(cmd.from) }));
+  if (cmd.missing.length) notes.push(T("No spot (too little data, or you cannot reach targets from here): {list}.", { list: cmd.missing.map(commandTitle).join(", ") }));
+  notes.push(T("First 2 minutes, your half of the map. A hint from past battles and terrain (without bushes), not a ranking."));
+  box.innerHTML = `<h3>${T("Commander view · first clash")}</h3>${rows.join("")}<div class="note">${notes.join(" ")}</div>`;
   box.hidden = false;
   box.querySelectorAll(".row").forEach((el) => el.addEventListener("click", () => {
     st.commandPick = st.commandPick === el.dataset.label ? null : el.dataset.label;
