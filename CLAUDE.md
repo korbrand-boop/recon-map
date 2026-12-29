@@ -10,12 +10,12 @@ Code comments, docstrings and commit messages are in Polish; keep it that way. E
 
 Update this section when something here changes; check `git log` and the releases page if it looks old.
 
-- **Three languages (2026-12-29, after 0.4.2, not released):** page, program messages, `wot.sh`, installers and README. The Windows installer change has not been built yet (`makensis` is missing locally; CI builds it).
+- **Three languages (0.5.0):** page, program messages, `wot.sh`, installers and README. English is the default, also for people updating from the Polish-only 0.4.2. The German wording has not been checked by a native speaker.
 - **Next steps, none approved yet:**
   1. Clear obstacles along driven paths (see the obstacle fix below). Offered as separate work.
   2. Installer copies without the version in the file name, so README links can download directly. Offered.
   3. The new building data is already extracted locally (`data/.extract_version` is 5). The owner still has to check in a real battle: the commander view, the one-screen layout and the field of view in cities.
-- **Released:** 0.4.2 (`.deb` and Windows installer). For what each version brought, see `git log` and the tags.
+- **Released:** 0.5.0 (`.deb` and Windows installer). For what each version brought, see `git log` and the tags.
 - **Commander view:** checked in headless Firefox with simulated battles; the owner has not confirmed it in a real one.
 - **Obstacle fix (0.4.1,** `EXTRACT_VERSION` 5**)**: 1 m obstacle grid, no hanging or hollow models, `Terrain.free_spot` moves an origin out of a building. Check for changes here: share of real hits (shooter and victim positions from replays) with a clear line of sight, 57% → 60% over 9939 hits, Berlin 27 → 39%, Ensk 20 → 33%. Dense cities are still too closed; clearing obstacles where tanks have driven raised Ensk to about 52% and Berlin to 48% in an experiment, but needs the driven paths stored by `build`.
 - **Measured on 114 battles, so do not build features that assume otherwise:** small groups (1–2 tanks) do not clearly die earlier than larger ones; terrain alone does not predict damage dealt minus taken on unseen maps; spots good in other battles on the same map help only weakly. Artillery often dies about a minute after one of its 3 nearest allies. Sniper TDs hit from farther and stand in less cover than assault TDs. Wheeled LTs spot as many enemies as tracked ones but get less assisted damage.
@@ -23,7 +23,7 @@ Update this section when something here changes; check `git log` and the release
 - **User feedback:** the README invites players to GitHub Discussions (`procrastinating-pro/recon-map`) for problems, ideas and code contributions.
 - **Waiting for more data:** a won/lost filter or extra weight for wins. `won` is already stored per battle but unused, so this is a new weight function, not a format change.
 - **Open:**
-  - The 0.3.2, 0.4.0, 0.4.1 and 0.4.2 release pages have only the auto-generated changelog link (0.3.0 and 0.3.1 have their Polish notes). The texts are in `dist/opis-<version>/nowosci-<version>.md` (`dist/` is git-ignored, local only). The owner pastes release notes by hand: `gh` is not installed and they do not want to log in with it.
+  - The release pages from 0.3.2 on have only the auto-generated changelog link (0.3.0 and 0.3.1 have their Polish notes; from 0.5.0 the notes are in three languages). The texts are in `dist/opis-<version>/nowosci-<version>.md` (`dist/` is git-ignored, local only). The owner pastes release notes by hand: `gh` is not installed and they do not want to log in with it.
   - The new look and the artillery overlay have been checked in headless Firefox with simulated battles. In real battles the owner has confirmed only the banner, not the clock or the readability of the overlay.
   - The README now asks for sponsorship (GitHub Sponsors, `procrastinating-pro`) and also shows Wargaming's minimaps. Nobody has checked Wargaming's rules for fan projects that take donations; the fallback is screenshots of the demo map.
 - **Offered, not requested:** a dashed frame for positions backed by one battle, and ranking repeated positions above one-off ones. Most P1–P3 currently come from a single battle.
